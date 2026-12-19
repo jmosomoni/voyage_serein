@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voyage Serein — Supprimer mon compte / Delete my account</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
+  <!-- Supabase (même base que l'application). La clé ci-dessous est la clé PUBLIQUE :
+       elle est faite pour être visible, elle ne donne accès qu'à ce que les règles autorisent. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🌍 Voyage Serein</h1>
+    <div class="langs">
+      <button data-set="fr" aria-pressed="true">FR</button>
+      <button data-set="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <h2>
+    <span data-lang="fr">Supprimer mon compte</span>
+    <span data-lang="en" hidden>Delete my account</span>
+  </h2>
+  <p data-lang="fr">Supprimer ton compte efface définitivement <strong>ton profil, ton pseudo, tous tes avis,
+  tes signalements et tes blocages</strong>. Cette action ne peut pas être annulée.</p>
+  <p data-lang="en" hidden>Deleting your account permanently erases <strong>your profile, username, all your
+  reviews, reports and blocks</strong>. This cannot be undone.</p>
+  <p class="muted" data-lang="fr">Dans l’application, tu peux aussi le faire depuis <em>Mon compte → Supprimer mon compte</em>.</p>
+  <p class="muted" data-lang="en" hidden>In the app, you can also do it from <em>My account → Delete my account</em>.</p>
+
+  <!-- 1. Suppression immédiate (avec e-mail + mot de passe) -->
+  <div class="card">
+    <h3 style="margin-top:0">
+      <span data-lang="fr">1. Supprimer tout de suite</span>
+      <span data-lang="en" hidden>1. Delete right now</span>
+    </h3>
+    <form id="now">
+      <label for="email"><span data-lang="fr">E-mail du compte</span><span data-lang="en" hidden>Account email</span></label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password"><span data-lang="fr">Mot de passe</span><span data-lang="en" hidden>Password</span></label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="main danger" type="submit">
+        <span data-lang="fr">Supprimer définitivement mon compte</span>
+        <span data-lang="en" hidden>Permanently delete my account</span>
+      </button>
+      <div id="now-msg" hidden></div>
+    </form>
+  </div>
+
+  <!-- 2. Demande (mot de passe oublié…) -->
+  <div class="card">
+    <h3 style="margin-top:0">
+      <span data-lang="fr">2. Tu n’as plus accès à ton compte ?</span>
+      <span data-lang="en" hidden>2. Can’t access your account anymore?</span>
+    </h3>
+    <p class="muted" data-lang="fr">Envoie une demande : ton compte et tes données seront supprimés sous 30 jours maximum.</p>
+    <p class="muted" data-lang="en" hidden>Send a request: your account and data will be deleted within 30 days at most.</p>
+    <form id="request">
+      <label for="r-email"><span data-lang="fr">E-mail du compte</span><span data-lang="en" hidden>Account email</span></label>
+      <input id="r-email" type="email" autocomplete="email" required>
+      <label for="r-pseudo"><span data-lang="fr">Pseudo (si tu t’en souviens)</span><span data-lang="en" hidden>Username (if you remember it)</span></label>
+      <input id="r-pseudo" type="text" maxlength="30">
+      <button class="main" type="submit">
+        <span data-lang="fr">Envoyer la demande de suppression</span>
+        <span data-lang="en" hidden>Send the deletion request</span>
+      </button>
+      <div id="request-msg" hidden></div>
+    </form>
+  </div>
+
+  <p class="muted">
+    <a href="confidentialite.html"><span data-lang="fr">Politique de confidentialité</span><span data-lang="en" hidden>Privacy policy</span></a>
+  </p>
+</main>
+
+<script>
+  // Même projet Supabase que l'application (clé publique)
+  const supabase = window.supabase.createClient(
+    'https://gdmwxfsjdgyfvmivjxnj.supabase.co',
+    'sb_publishable_fAxKHLN_B2bkI9ak4NxBFA_SAQWV2zK',
+    { auth: { persistSession: false } }
+  );
+  const TEXT = {
+    fr: {
+      confirm: 'Supprimer définitivement ton compte et tous tes avis ?',
+      wrong: 'E-mail ou mot de passe incorrect.',
+      deleted: 'Ton compte et toutes tes données ont été supprimés.',
+      failed: 'La suppression a échoué. Réessaie plus tard, ou envoie une demande ci-dessous.',
+      sent: 'Demande envoyée. Ton compte sera supprimé sous 30 jours maximum.',
+      sendFailed: 'L’envoi a échoué. Réessaie plus tard.',
+      wait: 'Patiente…',
+    },
+    en: {
+      confirm: 'Permanently delete your account and all your reviews?',
+      wrong: 'Wrong email or password.',
+      deleted: 'Your account and all your data have been deleted.',
+      failed: 'Deletion failed. Try again later, or send a request below.',
+      sent: 'Request sent. Your account will be deleted within 30 days at most.',
+      sendFailed: 'Sending failed. Please try again later.',
+      wait: 'Please wait…',
+    },
+  };
+  const tr = (k) => TEXT[window.pageLang()][k];
+  function show(id, text, ok) {
+    const el = document.getElementById(id);
+    el.hidden = false;
+    el.className = ok ? 'ok' : 'err';
+    el.textContent = text;
+  }
+
+  // 1. Connexion puis suppression du compte (même fonction que dans l'appli)
+  document.getElementById('now').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!confirm(tr('confirm'))) return;
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    const { error: loginError } = await supabase.auth.signInWithPassword({
+      email: document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value,
+    });
+    if (loginError) {
+      button.disabled = false;
+      return show('now-msg', tr('wrong'), false);
+    }
+    const { error } = await supabase.rpc('delete_my_account');
+    await supabase.auth.signOut();
+    button.disabled = false;
+    if (error) return show('now-msg', tr('failed'), false);
+    e.target.reset();
+    show('now-msg', tr('deleted'), true);
+  });
+
+  // 2. Demande de suppression : arrive dans l'écran Modération de l'appli (et par e-mail)
+  document.getElementById('request').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    const email = document.getElementById('r-email').value.trim();
+    const pseudo = document.getElementById('r-pseudo').value.trim();
+    const { error } = await supabase.from('messages').insert({
+      kind: 'suppression',
+      body: `Demande de suppression de compte.\nE-mail : ${email}\nPseudo : ${pseudo || '(non indiqué)'}`,
+      reply_to: email,
+      details: `Envoyé depuis la page web de suppression (${navigator.language}).`,
+    });
+    button.disabled = false;
+    if (error) return show('request-msg', tr('sendFailed'), false);
+    e.target.reset();
+    show('request-msg', tr('sent'), true);
+  });
+</script>
+</body>
+</html>
